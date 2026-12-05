@@ -2,19 +2,29 @@ rules_version = '2';
 // Regras do app Presença no Ensaio.
 // Só lê e grava os ensaios quem foi liberado: o celular administrador (Alison)
 // ou um celular que usou um código de uso único gerado por ela.
+// Cada celular liberado fica preso a uma igreja (comum) e só vê e grava os ensaios dela.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
     function admin() { return logado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    function liberado() {
-      return logado() && (exists(/databases/$(database)/documents/liberados/$(request.auth.uid)) || admin());
+    function liberado() { return logado() && exists(/databases/$(database)/documents/liberados/$(request.auth.uid)); }
+    // igreja do celular (os que já usavam o app antes ficaram na Doca Vetorazzo)
+    function minhaComum() {
+      return get(/databases/$(database)/documents/liberados/$(request.auth.uid)).data.get('comum', 'Doca Vetorazzo');
     }
+    function daComum(d) { return d.get('local', 'Doca Vetorazzo') == minhaComum(); }
 
     match /ensaios/{ensaio} {
-      allow read, write: if liberado();
+      allow read, write: if admin();
+      allow get: if liberado() && (resource == null || daComum(resource.data));
+      allow list: if liberado() && resource.data.local == minhaComum();
+      allow create: if liberado() && request.resource.data.local == minhaComum();
+      allow update: if liberado() && daComum(resource.data) && request.resource.data.local == minhaComum();
+      allow delete: if liberado() && daComum(resource.data);
     }
-    match /ensaios/{ensaio}/{document=**} {
-      allow read, write: if liberado();
+    match /ensaios/{ensaio}/{sub}/{document=**} {
+      allow read, write: if admin()
+        || (liberado() && daComum(get(/databases/$(database)/documents/ensaios/$(ensaio)).data));
     }
 
     // Celular administrador: vira admin uma única vez com a chave do link secreto.
@@ -32,11 +42,14 @@ service cloud.firestore {
     // Códigos de uso único: só o admin cria; vencem sozinhos; servem para um celular só.
     match /codigos/{cod} {
       allow create: if admin()
-        && request.resource.data.keys().hasOnly(['criadoEm', 'venceEm', 'usadoPor', 'ensaio'])
+        && request.resource.data.keys().hasOnly(['criadoEm', 'venceEm', 'usadoPor', 'ensaio', 'comum'])
+        && request.resource.data.comum is string && request.resource.data.comum.size() > 0
         && request.resource.data.usadoPor == null
         && request.resource.data.venceEm is timestamp
         && request.resource.data.venceEm < request.time + duration.value(2, 'd');
-      allow get: if admin() || (logado() && resource.data.usadoPor == request.auth.uid);
+      // o celular confere o código (igreja) antes de usar; só códigos válidos ou o que ele mesmo usou
+      allow get: if admin() || (logado() && (resource.data.usadoPor == request.auth.uid
+        || (resource.data.usadoPor == null && resource.data.venceEm > request.time)));
       allow list, delete: if admin();
       // Usar o código: uma vez só, antes de vencer, junto com a liberação do próprio celular.
       allow update: if logado()
@@ -52,15 +65,17 @@ service cloud.firestore {
       allow get: if logado() && request.auth.uid == uid;
       allow list, delete: if admin();
       allow create: if logado() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['codigo', 'nome', 'em'])
+        && request.resource.data.keys().hasOnly(['codigo', 'nome', 'em', 'comum'])
         && request.resource.data.codigo is string
         && (
-          // com código válido (o código é marcado como usado na mesma gravação)
+          // com código válido (o código é marcado como usado na mesma gravação) e na igreja do código
           (request.resource.data.codigo != 'antigo'
             && get(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.usadoPor == null
-            && getAfter(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.usadoPor == uid)
-          // transição: celulares que já usavam o app se liberam sozinhos até 13/12/2026
-          || (request.resource.data.codigo == 'antigo' && request.time < timestamp.date(2026, 12, 13))
+            && getAfter(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.usadoPor == uid
+            && request.resource.data.comum == get(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.comum)
+          // transição: celulares que já usavam o app se liberam sozinhos até 13/12/2026, na Doca Vetorazzo
+          || (request.resource.data.codigo == 'antigo' && request.time < timestamp.date(2026, 12, 13)
+            && request.resource.data.get('comum', 'Doca Vetorazzo') == 'Doca Vetorazzo')
         );
     }
   }
