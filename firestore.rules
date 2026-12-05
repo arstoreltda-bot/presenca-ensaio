@@ -1,12 +1,67 @@
 rules_version = '2';
+// Regras do app Presença no Ensaio.
+// Só lê e grava os ensaios quem foi liberado: o celular administrador (Alison)
+// ou um celular que usou um código de uso único gerado por ela.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Só o app (com login anônimo automático) lê e grava os ensaios.
-    match /ensaios/{ensaio}/{document=**} {
-      allow read, write: if request.auth != null;
+    function logado() { return request.auth != null; }
+    function admin() { return logado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function liberado() {
+      return logado() && (exists(/databases/$(database)/documents/liberados/$(request.auth.uid)) || admin());
     }
+
     match /ensaios/{ensaio} {
-      allow read, write: if request.auth != null;
+      allow read, write: if liberado();
+    }
+    match /ensaios/{ensaio}/{document=**} {
+      allow read, write: if liberado();
+    }
+
+    // Celular administrador: vira admin uma única vez com a chave do link secreto.
+    match /admins/{uid} {
+      allow get: if logado() && request.auth.uid == uid;
+      allow list: if admin();
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['chave', 'em'])
+        && request.resource.data.chave is string
+        && hashing.sha256(request.resource.data.chave).toHexString().lower()
+           == 'cebac6190e20d0f75f819b2cb2e01a4d069fcb82e41bff7f4d6cd56c196e7a69';
+      allow delete: if admin() && request.auth.uid != uid;
+    }
+
+    // Códigos de uso único: só o admin cria; vencem sozinhos; servem para um celular só.
+    match /codigos/{cod} {
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['criadoEm', 'venceEm', 'usadoPor', 'ensaio'])
+        && request.resource.data.usadoPor == null
+        && request.resource.data.venceEm is timestamp
+        && request.resource.data.venceEm < request.time + duration.value(2, 'd');
+      allow get: if admin() || (logado() && resource.data.usadoPor == request.auth.uid);
+      allow list, delete: if admin();
+      // Usar o código: uma vez só, antes de vencer, junto com a liberação do próprio celular.
+      allow update: if logado()
+        && resource.data.usadoPor == null
+        && resource.data.venceEm > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadoPor', 'usadoEm'])
+        && request.resource.data.usadoPor == request.auth.uid
+        && getAfter(/databases/$(database)/documents/liberados/$(request.auth.uid)).data.codigo == cod;
+    }
+
+    // Celulares liberados.
+    match /liberados/{uid} {
+      allow get: if logado() && request.auth.uid == uid;
+      allow list, delete: if admin();
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['codigo', 'nome', 'em'])
+        && request.resource.data.codigo is string
+        && (
+          // com código válido (o código é marcado como usado na mesma gravação)
+          (request.resource.data.codigo != 'antigo'
+            && get(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.usadoPor == null
+            && getAfter(/databases/$(database)/documents/codigos/$(request.resource.data.codigo)).data.usadoPor == uid)
+          // transição: celulares que já usavam o app se liberam sozinhos até 13/12/2026
+          || (request.resource.data.codigo == 'antigo' && request.time < timestamp.date(2026, 12, 13))
+        );
     }
   }
 }

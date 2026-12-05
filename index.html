@@ -127,6 +127,18 @@ nav.tabs button[aria-selected="true"]{color:var(--accent);background:var(--chip)
 .status{font-size:14px;color:var(--muted)}
 .status.warn{color:var(--danger)}
 pre.txt{white-space:pre-wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;margin:0;user-select:all}
+/* Acesso: celular bloqueado até usar um código */
+body.bloqueado main,body.bloqueado nav.tabs,body.bloqueado #ensaioSel{display:none!important}
+body.bloqueado .brand small{display:none}
+#bloqueio{padding-block:24px 48px;display:flex;flex-direction:column;gap:16px}
+#bloqueio h1{font-family:var(--display);font-size:22px;margin:0}
+input.codigo{font-size:26px!important;letter-spacing:.18em;text-transform:uppercase;text-align:center;font-weight:700}
+.codigoGrande{font-family:var(--display);font-size:34px;font-weight:700;letter-spacing:.12em;text-align:center;background:var(--band);color:var(--band-fg);border-radius:12px;padding:12px;user-select:all}
+.aviso{border-left:5px solid var(--band);padding:6px 0 6px 12px}
+.libs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.libs li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.libs li>span{flex:1 1 160px;min-width:0}
+details.adm summary{cursor:pointer;color:var(--muted);font-size:15px}
 @media (prefers-reduced-motion:no-preference){.chip,.btn{transition:background .12s,color .12s}}
 </style>
 
@@ -137,6 +149,24 @@ pre.txt{white-space:pre-wrap;background:var(--surface);border:1px solid var(--li
   <button type="button" id="btnTema" class="tema" aria-label="Alternar modo noite"></button>
   <select id="ensaioSel" aria-label="Ensaio"></select>
 </div></header>
+
+<section id="bloqueio" class="wrap" hidden aria-label="Liberar este celular">
+  <h1 id="bqTitulo">Verificando acesso…</h1>
+  <p class="note" id="bqTexto" style="margin:0"></p>
+  <div class="card aviso" id="bqIos" hidden>
+    <p style="margin:0"><b>No iPhone, instale o app antes de usar o código.</b> Toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>. Abra o app pelo ícone novo e digite o código:</p>
+    <div class="codigoGrande" id="bqIosCod"></div>
+    <button class="btn sec" id="bqIosAqui">Prefiro usar aqui no Safari</button>
+  </div>
+  <div class="card" id="bqForm" hidden>
+    <div class="field"><label for="bqCod" class="note">Código de liberação</label>
+      <input type="text" id="bqCod" class="codigo" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"></div>
+    <div class="field"><label for="bqNome" class="note">Seu nome (opcional, ajuda a reconhecer o celular)</label>
+      <input type="text" id="bqNome" maxlength="40" autocomplete="name"></div>
+    <button class="btn" id="bqBtn">Liberar este celular</button>
+    <div class="status" id="bqStatus" role="status"></div>
+  </div>
+</section>
 
 <main>
 <!-- REGISTRAR -->
@@ -192,10 +222,35 @@ pre.txt{white-space:pre-wrap;background:var(--surface);border:1px solid var(--li
   <div class="card" id="syncCard">
     <h2 style="margin:0">Celulares da contagem</h2>
     <p class="note" style="margin:0">Mande o link do ensaio para cada celular que vai registrar. Os registros aparecem em todos na hora e, sem internet, ficam guardados até o sinal voltar.</p>
-    <button class="btn" id="btnConviteEns">Copiar link só deste ensaio</button>
-    <button class="btn sec" id="btnConvite">Copiar link do app (todos os ensaios)</button>
+    <div class="field soAdmin" hidden>
+      <button class="btn sec" id="btnConviteEns">Copiar link só deste ensaio</button>
+      <button class="btn sec" id="btnConvite">Copiar link do app (todos os ensaios)</button>
+      <p class="note" style="margin:0">Esses links só funcionam em celulares já liberados. Para um celular novo, gere um código abaixo.</p>
+    </div>
     <pre class="txt" id="conviteOut" hidden></pre>
     <div class="status" id="syncInfo"></div>
+  </div>
+  <div class="card soAdmin" id="liberarCard" hidden>
+    <h2 style="margin:0">Liberar um celular novo</h2>
+    <p class="note" style="margin:0">Só este celular (administrador) gera códigos. Cada código libera <b>um</b> celular, uma vez só, e vence sozinho em 12 horas se ninguém usar.</p>
+    <label class="note" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="convEns" checked style="width:22px;height:22px"> <span id="convEnsTxt">Abrir direto no ensaio escolhido</span></label>
+    <button class="btn" id="btnGerar">Gerar código</button>
+    <div id="codOut" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="codigoGrande" id="codTxt"></div>
+      <p class="note" style="margin:0" id="codVence"></p>
+      <div class="row"><button class="btn" id="btnEnviarCod">Enviar convite</button><button class="btn sec" id="btnCopiarCod">Copiar convite</button></div>
+    </div>
+    <div class="status" id="codStatus" role="status"></div>
+    <h2 style="margin:8px 0 0">Celulares liberados <span class="count-pill" id="libCount">0</span></h2>
+    <ul class="libs" id="libList"></ul>
+  </div>
+  <div class="card" id="chaveCard" hidden>
+    <details class="adm"><summary>Sou o administrador do app</summary>
+      <div class="field" style="margin-top:10px"><label for="chaveIn" class="note">Cole aqui o link de administrador</label>
+        <input type="text" id="chaveIn" autocomplete="off" spellcheck="false"></div>
+      <button class="btn sec" id="btnChave" style="margin-top:8px">Tornar este celular administrador</button>
+      <div class="status" id="chaveStatus"></div>
+    </details>
   </div>
   <div class="card" id="impCard">
     <h2 style="margin:0">Importar do Google Forms</h2>
@@ -223,6 +278,8 @@ pre.txt{white-space:pre-wrap;background:var(--surface);border:1px solid var(--li
 <script src="firebase-firestore-compat.js"></script>
 <script>
 "use strict";
+/* Marca, uma vez só, se este celular já usava o app antes do controle de acesso (para não perder o acesso). */
+try{if(localStorage.getItem("pe-antigo")===null)localStorage.setItem("pe-antigo",JSON.stringify(localStorage.getItem("pe-aba")!==null||localStorage.getItem("pe-atual")!==null))}catch(e){}
 const CARGOS=["Musico","Musico do Gem","Instrutor","Encarregado Local","Encarregado Regional","Secretario da Musica"];
 const CARGO_LABEL={"Musico":"Músico","Musico do Gem":"Músico do GEM","Instrutor":"Instrutor","Encarregado Local":"Enc. Local","Encarregado Regional":"Enc. Regional","Secretario da Musica":"Secretário da Música"};
 const MINISTERIOS=["Ancião","Cooperador","Coop. Jovens","Diácono"];
@@ -636,16 +693,168 @@ function mostrarFixo(){
   const e=ensaios.find(x=>x.id===fixo);$("fixoCard").hidden=!fixo;$("novoCard").hidden=!!fixo;$("impCard").hidden=!!fixo;$("busca").hidden=!!fixo;
   $("fixoTxt").textContent=e?`Este celular está registrando só no ensaio de ${fmtData(e.data)} · ${e.local}. Os dados não se misturam com outros ensaios.`:"Aguardando o ensaio deste link chegar da nuvem…"}
 setInterval(mostrarFixo,1000);
+/* ---------- Controle de acesso: administrador + códigos de uso único ---------- */
+const FIM_TRANSICAO=Date.UTC(2026,11,13); // até aqui, celulares que já usavam o app se liberam sozinhos
+const ALFABETO="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const params=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams()}})();
+const normCod=t=>{t=String(t||"").trim();const m=t.match(/[?&](?:admin|convite)=([A-Za-z0-9-]+)/);if(m)t=m[1];return t.toUpperCase().replace(/[^A-Z0-9]/g,"")};
+const fmtCod=c=>c.length===8?c.slice(0,4)+"-"+c.slice(4):c;
+const ehIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const instalado=(()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}})();
+const comPrazo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),ms))]);
+const limparUrl=()=>{try{const u=new URL(location.href);u.searchParams.delete("admin");u.searchParams.delete("convite");history.replaceState(null,"",u.pathname+(u.search||""))}catch(e){}};
+let FS=null, UID=null, nivel=null, iniciado=false, unLibs=null;
+
+function tela(estado,texto){ // estado: verificando | bloqueado | semnet | app
+  const app=estado==="app";document.body.classList.toggle("bloqueado",!app);$("bloqueio").hidden=app;if(app)return;
+  $("bqTitulo").textContent=estado==="verificando"?"Verificando acesso…":estado==="semnet"?"Sem internet":"Este celular ainda não está liberado";
+  $("bqTexto").textContent=texto||(estado==="bloqueado"?"Para usar o app, peça um código ao administrador e digite abaixo. Cada código serve para um celular só.":"");
+  const conv=normCod(params.get("convite")||"");
+  const mostrarIos=estado==="bloqueado"&&ehIOS&&!instalado&&conv.length===8&&!tela.safari;
+  $("bqIos").hidden=!mostrarIos;$("bqIosCod").textContent=fmtCod(conv);
+  $("bqForm").hidden=estado!=="bloqueado"||mostrarIos;
+  if(conv&&!$("bqCod").value)$("bqCod").value=fmtCod(conv);
+}
+$("bqIosAqui").onclick=()=>{tela.safari=true;tela("bloqueado")};
+
+function aplicarNivel(n){
+  nivel=n;document.querySelectorAll(".soAdmin").forEach(e=>e.hidden=n!=="admin");
+  $("chaveCard").hidden=n==="admin";
+  if(n==="admin")ouvirLiberados();else if(unLibs){unLibs();unLibs=null}
+}
+function entrar(n){
+  aplicarNivel(n);tela("app");
+  if(!iniciado){iniciado=true;iniciar(fbBackend(FS));mostrarSync(null);$("syncStatus").textContent="O app funciona sem internet. Os registros ficam guardados no celular e vão para a nuvem quando houver sinal."}
+}
+function guardarNivel(n){ls.set("pe-acesso",{uid:UID,nivel:n})}
+
+async function virarAdmin(chave,statusEl){
+  const ref=FS.doc(`admins/${UID}`);
+  try{if((await ref.get({source:"server"})).exists)return true}catch(e){}
+  try{await comPrazo(ref.set({chave,em:firebase.firestore.FieldValue.serverTimestamp()}),15000);return true}
+  catch(e){if(statusEl){statusEl.textContent=e.code==="timeout"?"Precisa de internet para isso.":"Link de administrador inválido.";statusEl.className="status warn"}return false}
+}
+
+// Descobre, no servidor, se este celular é admin, liberado ou bloqueado.
+async function verificarAcesso(){
+  const chave=normCod(params.get("admin")||"");
+  if(chave){const ok=await virarAdmin(chave);limparUrl();toast(ok?"Este celular agora é o administrador do app.":"Link de administrador inválido.")}
+  let a;
+  try{a=await FS.doc(`admins/${UID}`).get({source:"server"})}
+  catch(e){if(e.code==="permission-denied")return "transicao";throw e} // regras antigas ainda publicadas
+  if(a.exists)return "admin";
+  const l=await FS.doc(`liberados/${UID}`).get({source:"server"});
+  if(l.exists)return "ok";
+  if(ls.get("pe-antigo",false)&&Date.now()<FIM_TRANSICAO){
+    try{await comPrazo(FS.doc(`liberados/${UID}`).set({codigo:"antigo",nome:"",em:firebase.firestore.FieldValue.serverTimestamp()}),15000);return "ok"}catch(e){}
+  }
+  return "bloqueado";
+}
+
+async function checar(){
+  const salvo=ls.get("pe-acesso",null);const antes=salvo&&salvo.uid===UID?salvo.nivel:null;
+  let n;
+  try{n=await comPrazo(verificarAcesso(),20000)}
+  catch(e){ // sem internet: usa o que já sabia
+    if(antes==="admin"||antes==="ok")return entrar(antes);
+    return tela(antes==="bloqueado"?"bloqueado":"semnet",antes==="bloqueado"?null:"Abra o app com internet na primeira vez para conferir a liberação deste celular.");
+  }
+  if(n==="transicao"){n=ls.get("pe-antigo",false)||antes==="ok"||antes==="admin"?(antes||"ok"):"bloqueado"} // até as regras novas serem publicadas
+  guardarNivel(n);
+  if(n==="bloqueado"){if(iniciado){location.reload();return}tela("bloqueado");return}
+  entrar(n);
+}
+
+$("bqBtn").onclick=async()=>{
+  const st=$("bqStatus");st.className="status";const cod=normCod($("bqCod").value);
+  if(cod.length===24){st.textContent="Conferindo…";if(await virarAdmin(cod,st)){guardarNivel("admin");location.replace(location.pathname)}return}
+  if(cod.length!==8){st.textContent="O código tem 8 letras e números, como ABCD-1234.";st.className="status warn";return}
+  if(navigator.onLine===false){st.textContent="Precisa de internet para liberar o celular.";st.className="status warn";return}
+  $("bqBtn").disabled=true;st.textContent="Liberando…";
+  const sts=firebase.firestore.FieldValue.serverTimestamp(),b=FS.batch();
+  b.update(FS.doc(`codigos/${cod}`),{usadoPor:UID,usadoEm:sts});
+  b.set(FS.doc(`liberados/${UID}`),{codigo:cod,nome:$("bqNome").value.trim().slice(0,40),em:sts});
+  try{await comPrazo(b.commit(),20000)}
+  catch(e){$("bqBtn").disabled=false;st.className="status warn";
+    st.textContent=e.code==="timeout"?"A internet está fraca. Tente de novo.":"Código inválido, já usado ou vencido. Peça um código novo ao administrador.";return}
+  guardarNivel("ok");let ens=null;
+  try{ens=(await FS.doc(`codigos/${cod}`).get({source:"server"})).data().ensaio||null}catch(e){}
+  if(!ens)ens=params.get("e");
+  if(ens&&/^[0-9A-Za-z_-]+$/.test(ens)){ls.set("pe-fixo",ens);ls.set("pe-atual",ens)}
+  location.replace(location.pathname+(ens?"?e="+encodeURIComponent(ens):""));
+};
+$("bqCod").addEventListener("keydown",e=>{if(e.key==="Enter")$("bqBtn").click()});
+$("btnChave").onclick=async()=>{
+  const st=$("chaveStatus");st.className="status";const c=normCod($("chaveIn").value);
+  if(c.length!==24){st.textContent="Cole o link de administrador inteiro.";st.className="status warn";return}
+  st.textContent="Conferindo…";
+  if(await virarAdmin(c,st)){guardarNivel("admin");aplicarNivel("admin");$("chaveIn").value="";toast("Este celular agora é o administrador do app.")}
+};
+
+// Administrador: gerar código e ver celulares liberados
+function textoConvite(cod,vence,ens){
+  const base=location.origin+location.pathname;const link=base+"?convite="+cod+(ens?"&e="+encodeURIComponent(ens):"");
+  const hora=vence.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  return `Convite para o app Presença no Ensaio\n\nCódigo: ${fmtCod(cod)}\n(serve para 1 celular, uma vez só, até ${hora})\n\n1. Abra este link: ${link}\n2. Toque em "Liberar este celular".\n\nNo iPhone: abra o link no Safari, instale o app (Compartilhar > Adicionar à Tela de Início), abra pelo ícone e digite o código.\nComo instalar: ${base.replace(/[^/]*$/,"")}instalar.html`;
+}
+let ultimoConvite="";
+$("btnGerar").onclick=async()=>{
+  const st=$("codStatus");st.className="status";
+  if(navigator.onLine===false){st.textContent="Precisa de internet para gerar o código.";st.className="status warn";return}
+  const r=new Uint32Array(8);crypto.getRandomValues(r);const cod=Array.from(r,x=>ALFABETO[x%ALFABETO.length]).join("");
+  const ens=$("convEns").checked&&atual?atual:null;const vence=new Date(Date.now()+12*3600e3);
+  $("btnGerar").disabled=true;st.textContent="Gerando…";
+  try{await comPrazo(FS.doc(`codigos/${cod}`).set({criadoEm:firebase.firestore.FieldValue.serverTimestamp(),venceEm:firebase.firestore.Timestamp.fromDate(vence),usadoPor:null,ensaio:ens}),15000)}
+  catch(e){$("btnGerar").disabled=false;st.className="status warn";st.textContent=e.code==="timeout"?"A internet está fraca. Tente de novo.":"Não foi possível gerar o código.";return}
+  $("btnGerar").disabled=false;st.textContent="";
+  ultimoConvite=textoConvite(cod,vence,ens);
+  $("codTxt").textContent=fmtCod(cod);
+  const e=ens&&ensaios.find(x=>x.id===ens);
+  $("codVence").textContent=`Vale para 1 celular até ${vence.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`+(e?` · abre no ensaio ${fmtData(e.data)} · ${e.local}`:"")+". Envie o convite ou dite o código.";
+  $("codOut").hidden=false;
+};
+$("btnEnviarCod").onclick=async()=>{if(!ultimoConvite)return;
+  try{if(navigator.share){await navigator.share({text:ultimoConvite});return}}catch(e){if(e&&e.name==="AbortError")return}
+  location.href="https://wa.me/?text="+encodeURIComponent(ultimoConvite)};
+$("btnCopiarCod").onclick=()=>{if(!ultimoConvite)return;navigator.clipboard?.writeText(ultimoConvite).then(()=>toast("Convite copiado")).catch(()=>{const pre=$("conviteOut");pre.textContent=ultimoConvite;pre.hidden=false})};
+setInterval(()=>{const e=atual&&ensaios.find(x=>x.id===atual);$("convEnsTxt").textContent=e?`Abrir direto no ensaio ${fmtData(e.data)} · ${e.local}`:"Abrir direto no ensaio escolhido"},1000);
+let confirmLib=null;
+function ouvirLiberados(){
+  if(unLibs||!FS)return;
+  unLibs=FS.collection("liberados").onSnapshot(s=>{
+    const docs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.em&&b.em.toMillis&&b.em.toMillis())||0)-((a.em&&a.em.toMillis&&a.em.toMillis())||0));
+    $("libCount").textContent=docs.length;const ul=$("libList");ul.replaceChildren();
+    if(!docs.length)ul.append(el("li",{},el("span",{className:"note",textContent:"Nenhum celular liberado ainda."})));
+    for(const d of docs){
+      const quando=d.em&&d.em.toDate?d.em.toDate().toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"";
+      const nome=d.nome||(d.codigo==="antigo"?"Celular que já usava o app":"Sem nome");
+      const li=el("li",{},el("span",{},el("b",{textContent:nome}),el("br"),el("span",{className:"note",textContent:(d.codigo==="antigo"?"liberado automaticamente":"código "+fmtCod(d.codigo||""))+(quando?" · "+quando:"")})));
+      if(confirmLib===d.id){
+        li.append(el("button",{className:"btn ghost",textContent:"Confirmar remover",onclick:()=>{confirmLib=null;FS.doc(`liberados/${d.id}`).delete().then(()=>toast("Celular removido")).catch(()=>toast("Não foi possível remover"))}}),
+          el("button",{className:"btn sec",textContent:"Cancelar",onclick:()=>{confirmLib=null;unLibs();unLibs=null;ouvirLiberados()}}));
+      }else li.append(el("button",{className:"btn ghost",textContent:"Remover",onclick:()=>{confirmLib=d.id;unLibs();unLibs=null;ouvirLiberados()}}));
+      ul.append(li);
+    }
+  },()=>{});
+}
+
 (function iniciarFirebase(){
   const cfg=window.FIREBASE_CONFIG||{};
   if(!cfg.projectId||typeof firebase==="undefined"){iniciar(localBackend());$("syncMini").textContent="Só neste celular";$("syncStatus").textContent="O Firebase ainda não foi configurado: os dados ficam só neste celular.";return}
   firebase.initializeApp(cfg);
-  const fs=firebase.firestore();
-  if(cfg.emulador){fs.useEmulator("localhost",8080);firebase.auth().useEmulator("http://localhost:9099",{disableWarnings:true})}
+  const fs=firebase.firestore();FS=fs;
+  if(cfg.emulador){fs.useEmulator(location.hostname,8080);firebase.auth().useEmulator(`http://${location.hostname}:9099`,{disableWarnings:true})}
   try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  // abre rápido com o que já sabe; confere no servidor logo em seguida
+  const salvo=ls.get("pe-acesso",null);
+  if(salvo&&(salvo.nivel==="admin"||salvo.nivel==="ok")&&!params.get("admin"))aplicarNivel(salvo.nivel),tela("app");else tela("verificando");
   let ok=false;
-  firebase.auth().onAuthStateChanged(u=>{if(u&&!ok){ok=true;iniciar(fbBackend(fs));mostrarSync(null);$("syncStatus").textContent="O app funciona sem internet. Os registros ficam guardados no celular e vão para a nuvem quando houver sinal."}});
-  firebase.auth().signInAnonymously().catch(()=>{if(!ok){$("hdrSub").textContent="Abra com internet na primeira vez para conectar.";$("syncMini").textContent="Sem conexão"}});
+  firebase.auth().onAuthStateChanged(u=>{if(u&&!ok){ok=true;UID=u.uid;
+    if(salvo&&salvo.uid===u.uid&&(salvo.nivel==="admin"||salvo.nivel==="ok")&&!params.get("admin"))entrar(salvo.nivel);
+    checar();
+    window.addEventListener("online",()=>checar());
+  }});
+  firebase.auth().signInAnonymously().catch(()=>{if(!ok){tela("semnet","Abra o app com internet na primeira vez para conectar.");$("hdrSub").textContent="Abra com internet na primeira vez para conectar.";$("syncMini").textContent="Sem conexão"}});
 })();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
