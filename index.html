@@ -765,11 +765,11 @@ async function verificarAcesso(){
   let a;
   try{a=await FS.doc(`admins/${UID}`).get({source:"server"})}
   catch(e){if(e.code==="permission-denied")return {n:"transicao"};throw e} // regras antigas ainda publicadas
-  if(a.exists)return {n:"admin"};
+  if(a.exists){FS.doc(`liberados/${UID}`).delete().catch(()=>{});ls.set("pe-antigo",false);return {n:"admin"}}
   const l=await FS.doc(`liberados/${UID}`).get({source:"server"});
-  if(l.exists)return {n:"ok",comum:l.data().comum||LOCAL_PADRAO};
+  if(l.exists){ls.set("pe-antigo",false);return {n:"ok",comum:l.data().comum||LOCAL_PADRAO}}
   if(ls.get("pe-antigo",false)&&Date.now()<FIM_TRANSICAO){
-    try{await comPrazo(FS.doc(`liberados/${UID}`).set({codigo:"antigo",nome:"",comum:LOCAL_PADRAO,em:firebase.firestore.FieldValue.serverTimestamp()}),15000);return {n:"ok",comum:LOCAL_PADRAO}}catch(e){}
+    try{await comPrazo(FS.doc(`liberados/${UID}`).set({codigo:"antigo",nome:"",comum:LOCAL_PADRAO,em:firebase.firestore.FieldValue.serverTimestamp()}),15000);ls.set("pe-antigo",false);return {n:"ok",comum:LOCAL_PADRAO}}catch(e){}
   }
   return {n:"bloqueado"};
 }
@@ -874,7 +874,7 @@ function ouvirLiberados(){
     $("libCount").textContent=docs.length;const ul=$("libList");ul.replaceChildren();
     if(!docs.length)ul.append(el("li",{},el("span",{className:"note",textContent:"Nenhum celular liberado ainda."})));
     for(const d of docs){
-      const quando=d.em&&d.em.toDate?d.em.toDate().toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}):"";
+      const quando=d.em&&d.em.toDate?d.em.toDate().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
       const nome=d.nome||(d.codigo==="antigo"?"Celular que já usava o app":"Sem nome");
       const li=el("li",{},el("span",{},el("b",{textContent:nome}),el("br"),el("span",{className:"note",textContent:(d.comum||LOCAL_PADRAO)+" · "+(d.codigo==="antigo"?"liberado automaticamente":"código "+fmtCod(d.codigo||""))+(quando?" · "+quando:"")})));
       if(confirmLib===d.id){
@@ -904,7 +904,7 @@ function ouvirLiberados(){
   }});
   firebase.auth().signInAnonymously().catch(()=>{if(!ok){tela("semnet","Abra o app com internet na primeira vez para conectar.");$("hdrSub").textContent="Abra com internet na primeira vez para conectar.";$("syncMini").textContent="Sem conexão"}});
 })();
-if("serviceWorker" in navigator)window.addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{})}catch(e){}});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 </script>
 
