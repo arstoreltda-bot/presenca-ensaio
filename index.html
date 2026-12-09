@@ -154,8 +154,7 @@ details.adm summary{cursor:pointer;color:var(--muted);font-size:15px}
   <h1 id="bqTitulo">Verificando acesso…</h1>
   <p class="note" id="bqTexto" style="margin:0"></p>
   <div class="card aviso" id="bqIos" hidden>
-    <p style="margin:0"><b>No iPhone, instale o app antes de usar o código.</b> Toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>. Abra o app pelo ícone novo e digite o código:</p>
-    <div class="codigoGrande" id="bqIosCod"></div>
+    <p style="margin:0"><b>No iPhone, instale o app antes de usar o código.</b> Toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>. Depois abra o app pelo ícone novo e digite o código que você recebeu.</p>
     <button class="btn sec" id="bqIosAqui">Prefiro usar aqui no Safari</button>
   </div>
   <div class="card" id="bqForm" hidden>
@@ -734,11 +733,10 @@ function tela(estado,texto){ // estado: verificando | bloqueado | semnet | app
   const app=estado==="app";document.body.classList.toggle("bloqueado",!app);$("bloqueio").hidden=app;if(app)return;
   $("bqTitulo").textContent=estado==="verificando"?"Verificando acesso…":estado==="semnet"?"Sem internet":"Este celular ainda não está liberado";
   $("bqTexto").textContent=texto||(estado==="bloqueado"?"Para usar o app, peça um código ao administrador e digite abaixo. Cada código serve para um celular só.":"");
-  const conv=normCod(params.get("convite")||"");
-  const mostrarIos=estado==="bloqueado"&&ehIOS&&!instalado&&conv.length===8&&!tela.safari;
-  $("bqIos").hidden=!mostrarIos;$("bqIosCod").textContent=fmtCod(conv);
+  // o código nunca é preenchido sozinho: a pessoa digita (pedido da Alison)
+  const mostrarIos=estado==="bloqueado"&&ehIOS&&!instalado&&!tela.safari;
+  $("bqIos").hidden=!mostrarIos;
   $("bqForm").hidden=estado!=="bloqueado"||mostrarIos;
-  if(conv&&!$("bqCod").value)$("bqCod").value=fmtCod(conv);
 }
 $("bqIosAqui").onclick=()=>{tela.safari=true;tela("bloqueado")};
 
@@ -824,7 +822,7 @@ $("btnChave").onclick=async()=>{
 // Administrador: gerar código e ver celulares liberados
 function textoConvite(cod,vence,ens,comum){
   // um link só, sem "&" nem aspas, para não quebrar ao encaminhar (o ensaio fica guardado no código)
-  const link=location.origin+location.pathname+"?convite="+cod;
+  const link=location.origin+location.pathname;
   const dia=vence.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}),hora=vence.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   return [
     `*Convite: app Presença no Ensaio (${comum})*`,"",
@@ -833,12 +831,12 @@ function textoConvite(cod,vence,ens,comum){
     "Link do app:",link,"",
     "*Se o seu celular é ANDROID:*",
     "1. Toque no link acima (se abrir no WhatsApp, escolha Abrir no Chrome).",
-    "2. Toque no botão Liberar este celular.",
+    "2. Digite o código acima e toque em Liberar este celular.",
     "3. Para deixar o ícone na tela: toque nos 3 pontinhos ⋮ e depois em Instalar app.","",
     "*Se o seu celular é IPHONE:*",
     "1. Toque no link acima e abra no Safari.",
     "2. Toque em Compartilhar (o quadrado com a seta para cima) e depois em Adicionar à Tela de Início.",
-    "3. Abra o app pelo ícone novo na tela e digite o código acima."
+    "3. Abra o app pelo ícone novo na tela, digite o código acima e toque em Liberar este celular."
   ].join("\n");
 }
 let ultimoConvite="";
