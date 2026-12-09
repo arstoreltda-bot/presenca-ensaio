@@ -823,9 +823,23 @@ $("btnChave").onclick=async()=>{
 
 // Administrador: gerar código e ver celulares liberados
 function textoConvite(cod,vence,ens,comum){
-  const base=location.origin+location.pathname;const link=base+"?convite="+cod+(ens?"&e="+encodeURIComponent(ens):"");
-  const hora=vence.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-  return `Convite para o app Presença no Ensaio · ${comum}\n\nCódigo: ${fmtCod(cod)}\n(serve para 1 celular, uma vez só, até ${hora})\n\n1. Abra este link: ${link}\n2. Toque em "Liberar este celular".\n\nNo iPhone: abra o link no Safari, instale o app (Compartilhar > Adicionar à Tela de Início), abra pelo ícone e digite o código.\nComo instalar: ${base.replace(/[^/]*$/,"")}instalar.html`;
+  // um link só, sem "&" nem aspas, para não quebrar ao encaminhar (o ensaio fica guardado no código)
+  const link=location.origin+location.pathname+"?convite="+cod;
+  const dia=vence.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}),hora=vence.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  return [
+    `*Convite: app Presença no Ensaio (${comum})*`,"",
+    `Seu código: *${fmtCod(cod)}*`,
+    `Vale para 1 celular, uma vez só, até ${dia} às ${hora}.`,"",
+    "Link do app:",link,"",
+    "*Se o seu celular é ANDROID:*",
+    "1. Toque no link acima (se abrir no WhatsApp, escolha Abrir no Chrome).",
+    "2. Toque no botão Liberar este celular.",
+    "3. Para deixar o ícone na tela: toque nos 3 pontinhos ⋮ e depois em Instalar app.","",
+    "*Se o seu celular é IPHONE:*",
+    "1. Toque no link acima e abra no Safari.",
+    "2. Toque em Compartilhar (o quadrado com a seta para cima) e depois em Adicionar à Tela de Início.",
+    "3. Abra o app pelo ícone novo na tela e digite o código acima."
+  ].join("\n");
 }
 let ultimoConvite="";
 $("btnGerar").onclick=async()=>{
